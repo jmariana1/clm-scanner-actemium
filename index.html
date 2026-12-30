@@ -57,6 +57,10 @@ video { display:block; width:100%; height:60vh; min-height:280px; object-fit:cov
 .numero-destaque { font-size:clamp(18px, 5vw, 26px); font-weight:bold; color:var(--azul); overflow-wrap:anywhere; }
 .candidatos { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
 .candidatos button { font-size:18px; }
+.lista-registros { list-style:none; padding:0; margin:10px 0 0; }
+.lista-registros li { padding:9px 10px; border-bottom:1px solid #e5e7eb; font-size:14px; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.lista-registros li strong { color:var(--azul); }
+.link-planilha { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 #previewOCR { display:block; width:100%; margin-top:8px; border:1px dashed #94a3b8; border-radius:8px; background:#fff; }
 </style>
 </head>
@@ -110,6 +114,8 @@ video { display:block; width:100%; height:60vh; min-height:280px; object-fit:cov
   <!-- ================= CONFERÊNCIA ================= -->
   <div class="card">
     <h2>✅ Conferência</h2>
+    <label for="inputConferente">Conferente (seu nome)</label>
+    <input id="inputConferente" type="text" placeholder="Ex.: Mateus" maxlength="60" autocomplete="name">
     <label for="numeroCLM">Número completo da CLM</label>
     <input id="numeroCLM" type="text" placeholder="11116239/35044-001" maxlength="100" autocomplete="off" readonly>
     <div class="info"><strong>Fornecedor:</strong> <span id="fornecedor">-</span></div>
@@ -180,13 +186,26 @@ video { display:block; width:100%; height:60vh; min-height:280px; object-fit:cov
   <!-- ================= REGISTROS ================= -->
   <div class="card">
     <h2>📋 Registros</h2>
-    <p>Integração com Google Sheets: <strong>próxima etapa</strong></p>
-    <small>Esta versão reconhece e confirma numerações, mas ainda não registra dados na planilha.</small>
+    <small>Cada CLM confirmada é gravada na planilha do Google Sheets.</small>
+    <div class="botoes">
+      <a id="linkPlanilha" class="botao-arquivo azul link-planilha" href="#" target="_blank" rel="noopener">📊 Abrir planilha</a>
+      <button id="btnReenviar" type="button" class="secundario" disabled>🔄 Reenviar pendentes (0)</button>
+    </div>
+    <div id="statusPlanilha" class="status" role="status" aria-live="polite">Verificando conexão com a planilha...</div>
+    <ul id="listaRegistros" class="lista-registros"></ul>
   </div>
 
 </div>
 
 <script>
+// ======================================================
+// CONFIGURAÇÃO DA PLANILHA  >>> PREENCHA AQUI <<<
+// ======================================================
+// URL do App da Web do Apps Script (termina em /exec)
+const URL_PLANILHA = "https://script.google.com/macros/s/AKfycbztc-8hheGAy9d6o4I_7SdNxNnko66AVPm1mf5GEUFRYBRvaafMwfafkqXcB_4xzS9R8g/exec";
+// Link normal da planilha (para o botão "Abrir planilha")
+const LINK_PLANILHA = "https://docs.google.com/spreadsheets/d/1qTjvRQQcvo9sH_hxqkq45BRXz1eQTa_vswgdAHoffF8/edit?usp=sharing";
+
 // ======================================================
 // ELEMENTOS
 // ======================================================
@@ -202,6 +221,8 @@ const selModo = $("selModo"), selResolucao = $("selResolucao"), selCamera = $("s
 const boxZoom = $("boxZoom"), zoomInput = $("zoom"), zoomValor = $("zoomValor");
 const btnLanterna = $("btnLanterna"), inputFoto = $("inputFoto"), inputGaleria = $("inputGaleria");
 const candidatosBox = $("candidatos"), previewOCR = $("previewOCR");
+const inputConferente = $("inputConferente"), linkPlanilha = $("linkPlanilha");
+const btnReenviar = $("btnReenviar"), statusPlanilha = $("statusPlanilha"), listaRegistros = $("listaRegistros");
 
 // Formato da CLM: números/números-números (ex.: 11116239/35044-001)
 const PADRAO_CLM = /^(\d+)\/(\d+)-(\d+)$/;
@@ -227,6 +248,7 @@ let detectando = false, processandoOCR = false, lendoImagem = false;
 let lanternaLigada = false, audioCtx = null;
 let timerCodigo = null, timerOCR = null, timerRetorno = null, timerFoco = null, timerOverlay = null;
 let ultimoNumero = "", repeticoes = 0, ultimaCLM = "", ultimoCadastro = 0;
+let origemAtual = "Manual", enviandoFila = false;
 
 // ======================================================
 // UTILITÁRIOS
@@ -813,6 +835,7 @@ function pausarLeitura() {
 
 function reconhecerCLM(numero, origem) {
   pausarLeitura();
+  origemAtual = origem;
   candidatosBox.innerHTML = "";
   atualizarCampos(numero);
   resultadoCamera.classList.remove("oculto");
@@ -830,6 +853,7 @@ function reconhecerCLM(numero, origem) {
 
 function reconhecerCodigoLivre(valor, origem) {
   pausarLeitura();
+  origemAtual = origem + " (ajustado)";
   atualizarCampos(valor.slice(0, 100));
   resultadoCamera.classList.remove("oculto");
   tituloResultado.textContent = "⚠️ CÓDIGO LIDO";
@@ -846,6 +870,7 @@ function reconhecerCodigoLivre(valor, origem) {
 
 function corrigirCLM() {
   pausarLeitura();
+  origemAtual = numeroDestaque.textContent ? origemAtual + " (corrigido)" : "Manual";
   resultadoCamera.classList.remove("oculto");
   tituloResultado.textContent = "✏️ CORRIGIR NUMERAÇÃO";
   origemLeitura.textContent = "";
@@ -860,22 +885,211 @@ function corrigirCLM() {
 
 numeroInput.addEventListener("input", () => atualizarCampos(numeroInput.value.trim()));
 
-function confirmarCLM() {
+// ======================================================
+// GOOGLE SHEETS
+// ======================================================
+const CHAVE_FILA = "clmScannerFila";
+const CHAVE_HISTORICO = "clmScannerHistorico";
+const CHAVE_CONFERENTE = "clmScannerConferente";
+
+function planilhaConfigurada() {
+  return URL_PLANILHA.startsWith("https://script.google.com/") && URL_PLANILHA.includes("/exec");
+}
+
+function lerLista(chave) {
+  try { return JSON.parse(localStorage.getItem(chave) || "[]"); } catch (e) { return []; }
+}
+function gravarLista(chave, lista) {
+  try { localStorage.setItem(chave, JSON.stringify(lista)); } catch (e) {}
+}
+
+function gerarId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return Date.now().toString(36) + Math.random().toString(36).slice(2);
+}
+
+function descreverDispositivo() {
+  const ua = navigator.userAgent;
+  const so = /iPhone|iPad/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : "Outro";
+  const nav = /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Navegador";
+  return so + " / " + nav;
+}
+
+// Envia um registro. Retorna: ok | duplicada | enviado | pendente | erro
+async function enviarRegistro(reg) {
+  if (!planilhaConfigurada()) {
+    return { status: "erro", mensagem: "A URL da planilha (URL_PLANILHA) não foi configurada no código." };
+  }
+  const corpo = JSON.stringify(reg);
+  try {
+    const resp = await fetch(URL_PLANILHA, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: corpo,
+      redirect: "follow"
+    });
+    const json = await resp.json();
+    if (json.ok && json.duplicada) return Object.assign({ status: "duplicada" }, json);
+    if (json.ok) return Object.assign({ status: "ok" }, json);
+    return { status: "erro", mensagem: json.erro || "A planilha recusou o registro." };
+  } catch (e) {
+    // Sem resposta legível: tenta enviar mesmo assim (o ID evita duplicar)
+    try {
+      await fetch(URL_PLANILHA, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: corpo
+      });
+      return { status: "enviado" };
+    } catch (e2) {
+      return { status: "pendente" };
+    }
+  }
+}
+
+function atualizarBotaoFila() {
+  const n = lerLista(CHAVE_FILA).length;
+  btnReenviar.textContent = "🔄 Reenviar pendentes (" + n + ")";
+  btnReenviar.disabled = n === 0 || enviandoFila;
+}
+
+function adicionarFila(reg) {
+  const fila = lerLista(CHAVE_FILA);
+  if (!fila.some(r => r.id === reg.id)) fila.push(reg);
+  gravarLista(CHAVE_FILA, fila);
+  atualizarBotaoFila();
+}
+
+async function enviarFila() {
+  if (enviandoFila || !planilhaConfigurada()) return;
+  let fila = lerLista(CHAVE_FILA);
+  if (!fila.length) return;
+  enviandoFila = true;
+  atualizarBotaoFila();
+  definirStatus(statusPlanilha, "📤 Enviando " + fila.length + " registro(s) pendente(s)...");
+  let enviados = 0;
+  for (const reg of [...fila]) {
+    const r = await enviarRegistro(reg);
+    if (r.status === "pendente") break;          // continua sem internet
+    fila = fila.filter(x => x.id !== reg.id);     // ok, duplicada, enviado ou erro definitivo
+    gravarLista(CHAVE_FILA, fila);
+    enviados++;
+  }
+  enviandoFila = false;
+  atualizarBotaoFila();
+  definirStatus(statusPlanilha,
+    fila.length ? "⚠️ " + fila.length + " registro(s) ainda pendente(s). Verifique a internet."
+                : "✅ Pendentes enviados (" + enviados + ").",
+    fila.length ? "aviso" : "sucesso");
+}
+
+function adicionarHistorico(reg, situacao) {
+  const hist = lerLista(CHAVE_HISTORICO);
+  hist.unshift({ clm: reg.clm, hora: reg.dataHoraLocal, situacao });
+  gravarLista(CHAVE_HISTORICO, hist.slice(0, 20));
+  mostrarHistorico();
+}
+
+function mostrarHistorico() {
+  listaRegistros.innerHTML = "";
+  lerLista(CHAVE_HISTORICO).slice(0, 10).forEach(h => {
+    const li = document.createElement("li");
+    const a = document.createElement("strong");
+    a.textContent = h.clm;
+    const b = document.createElement("span");
+    b.textContent = h.situacao + " • " + h.hora;
+    li.append(a, b);
+    listaRegistros.appendChild(li);
+  });
+}
+
+async function testarConexao() {
+  if (!planilhaConfigurada()) {
+    definirStatus(statusPlanilha, "⚠️ Planilha não configurada: preencha URL_PLANILHA no código.", "aviso");
+    return;
+  }
+  try {
+    const resp = await fetch(URL_PLANILHA);
+    const json = await resp.json();
+    definirStatus(statusPlanilha, json.ok ? "🟢 Planilha conectada." : "⚠️ Resposta inesperada da planilha.",
+      json.ok ? "sucesso" : "aviso");
+  } catch (e) {
+    definirStatus(statusPlanilha, "⚠️ Não consegui confirmar a conexão. As leituras ficam salvas e são reenviadas.", "aviso");
+  }
+}
+
+// ======================================================
+// CONFIRMAR = GRAVAR NA PLANILHA
+// ======================================================
+async function confirmarCLM() {
   const numero = numeroInput.value.trim();
   if (!PADRAO_CLM.test(numero) || numero.length > 100) {
     mostrarMensagem("Formato inválido. Use números/números-números (ex.: 11116239/35044-001).", "erro");
     return;
   }
+  const conferente = inputConferente.value.trim();
+  if (!conferente) {
+    mostrarMensagem("Informe seu nome no campo Conferente antes de confirmar.", "erro");
+    inputConferente.focus();
+    inputConferente.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
   numeroInput.readOnly = true;
   btnConfirmar.disabled = true;
   btnCorrigir.disabled = true;
+
+  const partes = numero.match(PADRAO_CLM);
+  const reg = {
+    id: gerarId(),
+    clm: numero,
+    fornecedor: partes[1],
+    nota: partes[2],
+    origem: origemAtual || "Manual",
+    conferente,
+    dataHoraLocal: new Date().toLocaleString("pt-BR"),
+    dispositivo: descreverDispositivo()
+  };
+
+  tituloResultado.textContent = "📤 ENVIANDO...";
+  mostrarMensagem("📤 Gravando na planilha...");
+  const r = await enviarRegistro(reg);
+
+  if (r.status === "erro") {
+    tituloResultado.textContent = "❌ NÃO GRAVADO";
+    mostrarMensagem("Erro: " + r.mensagem, "erro");
+    btnConfirmar.disabled = false;
+    btnCorrigir.disabled = false;
+    return;
+  }
+
   ultimaCLM = numero;
   ultimoCadastro = Date.now();
-  tituloResultado.textContent = "✅ LEITURA CONFIRMADA!";
-  if (cameraAtiva) atualizarAviso("✅ LEITURA CONFIRMADA!", true);
-  mostrarMensagem("Leitura confirmada! O cadastro no Google Sheets ainda não está conectado.", "sucesso");
+
+  if (r.status === "ok") {
+    tituloResultado.textContent = "✅ GRAVADA NA PLANILHA!";
+    mostrarMensagem("Registrada na linha " + r.linha + " da planilha.", "sucesso");
+    adicionarHistorico(reg, "✅ gravada");
+  } else if (r.status === "duplicada") {
+    tituloResultado.textContent = "⚠️ CLM JÁ REGISTRADA";
+    mostrarMensagem("Esta CLM já estava na planilha (linha " + r.linha + ", " + (r.dataHora || "") +
+      (r.conferente ? ", por " + r.conferente : "") + "). Não foi duplicada.", "aviso");
+    adicionarHistorico(reg, "⚠️ já existia");
+  } else if (r.status === "enviado") {
+    tituloResultado.textContent = "✅ ENVIADA";
+    mostrarMensagem("Enviada para a planilha (sem confirmação de retorno). Confira no botão Abrir planilha.", "sucesso");
+    adicionarHistorico(reg, "✅ enviada");
+  } else {
+    adicionarFila(reg);
+    tituloResultado.textContent = "📥 SALVA NO CELULAR";
+    mostrarMensagem("Sem conexão. A leitura ficou salva e será enviada quando a internet voltar.", "aviso");
+    adicionarHistorico(reg, "📥 pendente");
+  }
+
+  if (cameraAtiva) atualizarAviso(tituloResultado.textContent, true);
   if (navigator.vibrate) navigator.vibrate([100, 80, 100]);
-  timerRetorno = setTimeout(limparConferencia, 2000);
+  if (r.status !== "pendente") enviarFila();
+  timerRetorno = setTimeout(limparConferencia, 2500);
 }
 
 function limparConferencia() {
@@ -891,6 +1105,7 @@ function limparConferencia() {
   btnConfirmar.disabled = true;
   btnCorrigir.disabled = false;
   ultimoNumero = ""; repeticoes = 0;
+  origemAtual = "Manual";
   conferindo = false;
   mostrarMensagem("Pronto para a próxima CLM. Toque em ESCANEAR.");
   if (cameraAtiva) iniciarCiclos();
@@ -952,6 +1167,22 @@ video.addEventListener("click", async () => {
 
 video.addEventListener("resize", mostrarStatusCamera);
 window.addEventListener("pagehide", pararLeitor);
+
+// ---------- Planilha ----------
+btnReenviar.addEventListener("click", enviarFila);
+window.addEventListener("online", enviarFila);
+inputConferente.addEventListener("input", () => {
+  try { localStorage.setItem(CHAVE_CONFERENTE, inputConferente.value.trim()); } catch (e) {}
+});
+
+(function iniciarPlanilha() {
+  try { inputConferente.value = localStorage.getItem(CHAVE_CONFERENTE) || ""; } catch (e) {}
+  if (LINK_PLANILHA.startsWith("https://")) linkPlanilha.href = LINK_PLANILHA;
+  else linkPlanilha.classList.add("oculto");
+  mostrarHistorico();
+  atualizarBotaoFila();
+  testarConexao().then(enviarFila);
+})();
 </script>
 </body>
 </html>
