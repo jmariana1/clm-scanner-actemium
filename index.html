@@ -1,13 +1,770 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
-  <title>CLM Scanner Actemium</title>
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1">
+
+<title>CLM Scanner Actemium</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+:root {
+  --azul: #064587;
+  --verde: #CFDF00;
+  --cinza: #F2F5F9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--cinza);
+  color: #243247;
+}
+
+header {
+  background: var(--azul);
+  color: white;
+  text-align: center;
+  padding: 22px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 25px;
+}
+
+header p {
+  margin: 8px 0 0;
+  color: var(--verde);
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.container {
+  max-width: 650px;
+  margin: auto;
+  padding: 16px;
+}
+
+.card {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 12px #00000012;
+}
+
+h2 {
+  color: var(--azul);
+  font-size: 19px;
+}
+
+.camera-box {
+  position: relative;
+  background: #101820;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+video {
+  display: block;
+  width: 100%;
+  min-height: 230px;
+  object-fit: cover;
+}
+
+.guia {
+  position: absolute;
+  left: 5%;
+  top: 35%;
+  width: 90%;
+  height: 30%;
+  border: 3px solid var(--verde);
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.botoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+button {
+  flex: 1;
+  border: none;
+  border-radius: 10px;
+  padding: 14px 8px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .45;
+}
+
+.iniciar {
+  background: var(--verde);
+  color: #172000;
+}
+
+.parar {
+  background: #e5e7eb;
+}
+
+.confirmar {
+  background: #16803c;
+  color: white;
+}
+
+.corrigir {
+  background: var(--azul);
+  color: white;
+}
+
+input {
+  width: 100%;
+  padding: 13px;
+  font-size: 18px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  margin-top: 8px;
+}
+
+label {
+  display: block;
+  font-weight: bold;
+  margin-top: 14px;
+}
+
+.info {
+  background: var(--cinza);
+  padding: 12px;
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.status {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #eaf2fb;
+  color: var(--azul);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sucesso {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.erro {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.aviso {
+  background: #fff3cd;
+  color: #7c5700;
+}
+
+small {
+  color: #64748b;
+}
+
+</style>
 </head>
+
 <body>
-  <h1>CLM Scanner Actemium</h1>
-  <p>Publicação inicial realizada.</p>
+
+<header>
+  <h1>CLM Scanner</h1>
+  <p>ACTEMIUM</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+
+    <h2>📷 Leitor de CLM</h2>
+
+    <div class="camera-box">
+
+      <video id="video"
+        autoplay
+        muted
+        playsinline>
+      </video>
+
+      <div class="guia"></div>
+
+    </div>
+
+    <div class="botoes">
+
+      <button
+        id="btnIniciar"
+        class="iniciar">
+        Iniciar leitor
+      </button>
+
+      <button
+        id="btnParar"
+        class="parar"
+        disabled>
+        Parar leitor
+      </button>
+
+    </div>
+
+    <div id="statusCamera" class="status">
+      Câmera desligada
+    </div>
+
+  </div>
+
+  <div class="card">
+
+    <h2>✅ Conferência</h2>
+
+    <label for="numeroCLM">
+      Número completo da CLM
+    </label>
+
+    <input
+      id="numeroCLM"
+      type="text"
+      placeholder="11116239/35044-001"
+      readonly
+    >
+
+    <div class="info">
+      <strong>Fornecedor:</strong>
+      <span id="fornecedor">-</span>
+    </div>
+
+    <div class="info">
+      <strong>Nota:</strong>
+      <span id="nota">-</span>
+    </div>
+
+    <div class="botoes">
+
+      <button
+        id="btnConfirmar"
+        class="confirmar"
+        disabled>
+        ✅ Confirmar
+      </button>
+
+      <button
+        id="btnCorrigir"
+        class="corrigir">
+        ✏️ Corrigir
+      </button>
+
+    </div>
+
+    <div id="mensagem" class="status">
+      Aguardando leitura...
+    </div>
+
+  </div>
+
+  <div class="card">
+
+    <h2>📋 Registros</h2>
+
+    <p>
+      Integração com Google Sheets:
+      <strong>próxima etapa</strong>
+    </p>
+
+    <small>
+      Nesta versão, os números são reconhecidos
+      pela câmera, mas ainda não são cadastrados.
+    </small>
+
+  </div>
+
+</div>
+
+<canvas id="canvas" hidden></canvas>
+
+<script>
+
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+
+const numeroInput =
+  document.getElementById("numeroCLM");
+
+const fornecedorEl =
+  document.getElementById("fornecedor");
+
+const notaEl =
+  document.getElementById("nota");
+
+const btnIniciar =
+  document.getElementById("btnIniciar");
+
+const btnParar =
+  document.getElementById("btnParar");
+
+const btnConfirmar =
+  document.getElementById("btnConfirmar");
+
+const btnCorrigir =
+  document.getElementById("btnCorrigir");
+
+const statusCamera =
+  document.getElementById("statusCamera");
+
+const mensagem =
+  document.getElementById("mensagem");
+
+const PADRAO_CLM =
+  /^(\d+)\/(\d+)-(\d+)$/;
+
+let stream = null;
+let worker = null;
+
+let cameraAtiva = false;
+let conferindo = false;
+let processando = false;
+
+let timerOCR = null;
+
+let ultimoNumero = "";
+let repeticoes = 0;
+
+// Atualiza a mensagem
+function mostrarMensagem(texto, tipo = "") {
+  mensagem.textContent = texto;
+  mensagem.className = "status";
+
+  if (tipo) {
+    mensagem.classList.add(tipo);
+  }
+}
+
+// Extrai o número da CLM
+function extrairCLM(texto) {
+
+  const limpo = String(texto)
+    .replace(/[–—]/g, "-");
+
+  const padrao =
+    /(\d+)\s*\/\s*(\d+)\s*-\s*(\d+)/g;
+
+  const encontrados = [];
+
+  for (const resultado of limpo.matchAll(padrao)) {
+
+    const numero =
+      resultado[1] + "/" +
+      resultado[2] + "-" +
+      resultado[3];
+
+    if (numero.length <= 100) {
+      encontrados.push(numero);
+    }
+  }
+
+  // Evita escolher arbitrariamente entre
+  // várias numerações no mesmo quadro.
+  const unicos = [...new Set(encontrados)];
+
+  return unicos.length === 1
+    ? unicos[0]
+    : null;
+}
+
+// Atualiza fornecedor e nota
+function atualizarCampos(numero) {
+
+  numeroInput.value = numero;
+
+  const resultado = numero.match(PADRAO_CLM);
+
+  fornecedorEl.textContent =
+    resultado ? resultado[1] : "-";
+
+  notaEl.textContent =
+    resultado ? resultado[2] : "-";
+}
+
+// Prepara o OCR
+async function prepararOCR() {
+
+  if (worker) {
+    return;
+  }
+
+  if (!window.Tesseract) {
+    throw new Error(
+      "Não foi possível carregar o Tesseract.js."
+    );
+  }
+
+  statusCamera.textContent =
+    "Preparando reconhecimento OCR...";
+
+  const novoWorker =
+    await Tesseract.createWorker("eng", 1);
+
+  try {
+
+    await novoWorker.setParameters({
+      tessedit_char_whitelist: "0123456789/-",
+      preserve_interword_spaces: "1"
+    });
+
+    worker = novoWorker;
+
+  } catch (erro) {
+
+    await novoWorker.terminate();
+    throw erro;
+  }
+}
+
+// Inicia a câmera
+async function iniciarLeitor() {
+
+  if (cameraAtiva) {
+    return;
+  }
+
+  btnIniciar.disabled = true;
+
+  try {
+
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
+      throw new Error(
+        "Este navegador não disponibilizou acesso à câmera."
+      );
+    }
+
+    stream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: {
+            ideal: "environment"
+          },
+          width: {
+            ideal: 1280
+          },
+          height: {
+            ideal: 720
+          }
+        }
+      });
+
+    video.srcObject = stream;
+
+    await video.play();
+
+    cameraAtiva = true;
+
+    btnParar.disabled = false;
+
+    statusCamera.textContent =
+      "Câmera ativa. Preparando OCR...";
+
+    await prepararOCR();
+
+    statusCamera.textContent =
+      "🟢 Câmera ativa. Procurando CLM...";
+
+    iniciarOCR();
+
+  } catch (erro) {
+
+    console.error(erro);
+
+    pararLeitor();
+
+    statusCamera.textContent =
+      "Erro: " + erro.name + " - " + erro.message;
+
+    mostrarMensagem(
+      "Não foi possível iniciar o leitor.",
+      "erro"
+    );
+  }
+}
+
+// Para a câmera
+function pararLeitor() {
+
+  cameraAtiva = false;
+
+  clearTimeout(timerOCR);
+
+  if (stream) {
+
+    stream.getTracks().forEach(
+      track => track.stop()
+    );
+
+    stream = null;
+  }
+
+  video.srcObject = null;
+
+  btnIniciar.disabled = false;
+  btnParar.disabled = true;
+
+  statusCamera.textContent =
+    "Câmera desligada";
+}
+
+// Agenda uma leitura
+function iniciarOCR() {
+
+  clearTimeout(timerOCR);
+
+  if (
+    !cameraAtiva ||
+    conferindo ||
+    processando ||
+    !worker
+  ) {
+    return;
+  }
+
+  timerOCR = setTimeout(executarOCR, 700);
+}
+
+// Reconhece o texto da câmera
+async function executarOCR() {
+
+  if (
+    !cameraAtiva ||
+    conferindo ||
+    processando ||
+    !worker
+  ) {
+    return;
+  }
+
+  if (!video.videoWidth) {
+    iniciarOCR();
+    return;
+  }
+
+  processando = true;
+
+  try {
+
+    const contexto = canvas.getContext("2d");
+
+    // Analisa a faixa central da câmera.
+    // Nenhuma fotografia é salva.
+
+    const larguraOriginal = video.videoWidth;
+    const alturaOriginal = video.videoHeight;
+
+    const alturaFaixa = Math.round(
+      alturaOriginal * 0.35
+    );
+
+    const inicioFaixa = Math.round(
+      (alturaOriginal - alturaFaixa) / 2
+    );
+
+    const larguraSaida = Math.min(
+      1280,
+      larguraOriginal
+    );
+
+    const alturaSaida = Math.round(
+      alturaFaixa * larguraSaida / larguraOriginal
+    );
+
+    canvas.width = larguraSaida;
+    canvas.height = alturaSaida;
+
+    contexto.drawImage(
+      video,
+      0,
+      inicioFaixa,
+      larguraOriginal,
+      alturaFaixa,
+      0,
+      0,
+      larguraSaida,
+      alturaSaida
+    );
+
+    const resultado =
+      await worker.recognize(canvas);
+
+    const numero =
+      extrairCLM(resultado.data.text);
+
+    if (numero) {
+
+      if (numero === ultimoNumero) {
+        repeticoes++;
+      } else {
+        ultimoNumero = numero;
+        repeticoes = 1;
+      }
+
+      if (repeticoes >= 2 && cameraAtiva) {
+
+        conferindo = true;
+
+        atualizarCampos(numero);
+
+        btnConfirmar.disabled = false;
+
+        mostrarMensagem(
+          "CLM identificada. Confira a numeração."
+        );
+      }
+
+    } else {
+
+      ultimoNumero = "";
+      repeticoes = 0;
+    }
+
+  } catch (erro) {
+
+    console.error(erro);
+
+    mostrarMensagem(
+      "Falha na leitura OCR. Tentando novamente...",
+      "aviso"
+    );
+
+  } finally {
+
+    processando = false;
+
+    if (cameraAtiva && !conferindo) {
+      iniciarOCR();
+    }
+  }
+}
+
+// Permite correção manual
+function corrigirCLM() {
+
+  conferindo = true;
+
+  clearTimeout(timerOCR);
+
+  numeroInput.readOnly = false;
+
+  btnConfirmar.disabled = false;
+
+  numeroInput.focus();
+
+  mostrarMensagem(
+    "Corrija ou digite a numeração completa."
+  );
+}
+
+// Atualiza os campos durante a digitação
+numeroInput.addEventListener("input", function() {
+
+  atualizarCampos(numeroInput.value.trim());
+
+});
+
+// Confirma a leitura
+function confirmarCLM() {
+
+  const numero = numeroInput.value.trim();
+
+  if (
+    !PADRAO_CLM.test(numero) ||
+    numero.length > 100
+  ) {
+
+    mostrarMensagem(
+      "Formato inválido. Use números/números-números.",
+      "erro"
+    );
+
+    return;
+  }
+
+  numeroInput.readOnly = true;
+
+  btnConfirmar.disabled = true;
+
+  mostrarMensagem(
+    "CLM conferida! Cadastro no Google Sheets será conectado na próxima etapa.",
+    "sucesso"
+  );
+
+  setTimeout(function() {
+
+    numeroInput.value = "";
+
+    fornecedorEl.textContent = "-";
+    notaEl.textContent = "-";
+
+    ultimoNumero = "";
+    repeticoes = 0;
+
+    conferindo = false;
+
+    mostrarMensagem(
+      "Aguardando próxima CLM..."
+    );
+
+    iniciarOCR();
+
+  }, 2500);
+}
+
+// Eventos
+btnIniciar.addEventListener(
+  "click",
+  iniciarLeitor
+);
+
+btnParar.addEventListener(
+  "click",
+  pararLeitor
+);
+
+btnCorrigir.addEventListener(
+  "click",
+  corrigirCLM
+);
+
+btnConfirmar.addEventListener(
+  "click",
+  confirmarCLM
+);
+
+window.addEventListener(
+  "pagehide",
+  pararLeitor
+);
+
+</script>
+
 </body>
 </html>
