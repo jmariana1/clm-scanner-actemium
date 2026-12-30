@@ -1,9 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-
 <head>
 <meta charset="UTF-8">
-
 <meta name="viewport"
 content="width=device-width, initial-scale=1">
 
@@ -33,7 +31,7 @@ header {
   background: var(--azul);
   color: white;
   text-align: center;
-  padding: 22px;
+  padding: 20px;
 }
 
 header h1 {
@@ -42,7 +40,7 @@ header h1 {
 }
 
 header p {
-  margin: 8px 0 0;
+  margin: 7px 0 0;
   color: var(--verde);
   font-size: 20px;
   font-weight: bold;
@@ -51,20 +49,21 @@ header p {
 .container {
   max-width: 650px;
   margin: auto;
-  padding: 16px;
+  padding: 15px;
 }
 
 .card {
   background: white;
-  border-radius: 16px;
   padding: 18px;
-  margin-bottom: 18px;
+  border-radius: 16px;
+  margin-bottom: 16px;
   box-shadow: 0 4px 12px #00000012;
 }
 
 h2 {
   color: var(--azul);
   font-size: 19px;
+  margin-top: 0;
 }
 
 .camera-box {
@@ -72,19 +71,20 @@ h2 {
   background: #101820;
   border-radius: 12px;
   overflow: hidden;
+  min-height: 240px;
 }
 
 video {
   display: block;
   width: 100%;
-  min-height: 230px;
+  min-height: 240px;
   object-fit: cover;
 }
 
 .guia {
   position: absolute;
-  left: 5%;
   top: 35%;
+  left: 5%;
   width: 90%;
   height: 30%;
   border: 3px solid var(--verde);
@@ -92,17 +92,57 @@ video {
   pointer-events: none;
 }
 
+.aviso-camera {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  padding: 12px;
+  text-align: center;
+  border-radius: 10px;
+  background: rgba(6,69,135,.92);
+  color: white;
+  font-weight: bold;
+  font-size: 15px;
+}
+
+.aviso-camera.identificado {
+  background: #16803c;
+}
+
+.resultado-camera {
+  margin-top: 12px;
+  padding: 17px 12px;
+  background: #dcfce7;
+  border: 2px solid #16803c;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.resultado-camera h3 {
+  color: #166534;
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.numero-destaque {
+  font-size: clamp(18px, 5vw, 26px);
+  font-weight: bold;
+  color: var(--azul);
+  overflow-wrap: anywhere;
+}
+
 .botoes {
   display: flex;
   gap: 10px;
-  margin-top: 15px;
+  margin-top: 14px;
 }
 
 button {
   flex: 1;
+  padding: 14px 9px;
   border: none;
   border-radius: 10px;
-  padding: 14px 8px;
   font-size: 15px;
   font-weight: bold;
   cursor: pointer;
@@ -110,6 +150,13 @@ button {
 
 button:disabled {
   opacity: .45;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--verde);
+  outline-offset: 2px;
 }
 
 .iniciar {
@@ -119,6 +166,7 @@ button:disabled {
 
 .parar {
   background: #e5e7eb;
+  color: #333;
 }
 
 .confirmar {
@@ -142,8 +190,8 @@ input {
 
 label {
   display: block;
-  font-weight: bold;
   margin-top: 14px;
+  font-weight: bold;
 }
 
 .info {
@@ -178,6 +226,10 @@ label {
   color: #7c5700;
 }
 
+.oculto {
+  display: none;
+}
+
 small {
   color: #64748b;
 }
@@ -194,19 +246,61 @@ small {
 
 <div class="container">
 
+  <!-- LEITOR -->
+
   <div class="card">
 
     <h2>📷 Leitor de CLM</h2>
 
     <div class="camera-box">
 
-      <video id="video"
+      <video
+        id="video"
         autoplay
         muted
         playsinline>
       </video>
 
       <div class="guia"></div>
+
+      <div
+        id="avisoCamera"
+        class="aviso-camera">
+        CÂMERA DESLIGADA
+      </div>
+
+    </div>
+
+    <!-- RESULTADO VISÍVEL PERTO DA CÂMERA -->
+
+    <div
+      id="resultadoCamera"
+      class="resultado-camera oculto">
+
+      <h3 id="tituloResultado">
+        ✅ CLM IDENTIFICADA!
+      </h3>
+
+      <div
+        id="numeroDestaque"
+        class="numero-destaque">
+      </div>
+
+      <div class="botoes">
+
+        <button
+          id="btnConfirmar"
+          class="confirmar">
+          ✅ Confirmar
+        </button>
+
+        <button
+          id="btnCorrigir"
+          class="corrigir">
+          ✏️ Corrigir
+        </button>
+
+      </div>
 
     </div>
 
@@ -227,11 +321,16 @@ small {
 
     </div>
 
-    <div id="statusCamera" class="status">
+    <div
+      id="statusCamera"
+      class="status"
+      role="status">
       Câmera desligada
     </div>
 
   </div>
+
+  <!-- CONFERÊNCIA -->
 
   <div class="card">
 
@@ -245,6 +344,8 @@ small {
       id="numeroCLM"
       type="text"
       placeholder="11116239/35044-001"
+      maxlength="100"
+      autocomplete="off"
       readonly
     >
 
@@ -258,28 +359,17 @@ small {
       <span id="nota">-</span>
     </div>
 
-    <div class="botoes">
-
-      <button
-        id="btnConfirmar"
-        class="confirmar"
-        disabled>
-        ✅ Confirmar
-      </button>
-
-      <button
-        id="btnCorrigir"
-        class="corrigir">
-        ✏️ Corrigir
-      </button>
-
-    </div>
-
-    <div id="mensagem" class="status">
+    <div
+      id="mensagem"
+      class="status"
+      role="status"
+      aria-live="polite">
       Aguardando leitura...
     </div>
 
   </div>
+
+  <!-- REGISTROS -->
 
   <div class="card">
 
@@ -291,8 +381,9 @@ small {
     </p>
 
     <small>
-      Nesta versão, os números são reconhecidos
-      pela câmera, mas ainda não são cadastrados.
+      Esta versão reconhece e confirma
+      numerações, mas ainda não registra
+      dados na planilha.
     </small>
 
   </div>
@@ -303,8 +394,13 @@ small {
 
 <script>
 
-const video = document.getElementById("video");
-const canvas = document.getElementById("canvas");
+// ELEMENTOS
+
+const video =
+  document.getElementById("video");
+
+const canvas =
+  document.getElementById("canvas");
 
 const numeroInput =
   document.getElementById("numeroCLM");
@@ -314,6 +410,24 @@ const fornecedorEl =
 
 const notaEl =
   document.getElementById("nota");
+
+const avisoCamera =
+  document.getElementById("avisoCamera");
+
+const resultadoCamera =
+  document.getElementById("resultadoCamera");
+
+const tituloResultado =
+  document.getElementById("tituloResultado");
+
+const numeroDestaque =
+  document.getElementById("numeroDestaque");
+
+const statusCamera =
+  document.getElementById("statusCamera");
+
+const mensagem =
+  document.getElementById("mensagem");
 
 const btnIniciar =
   document.getElementById("btnIniciar");
@@ -327,14 +441,10 @@ const btnConfirmar =
 const btnCorrigir =
   document.getElementById("btnCorrigir");
 
-const statusCamera =
-  document.getElementById("statusCamera");
-
-const mensagem =
-  document.getElementById("mensagem");
-
 const PADRAO_CLM =
   /^(\d+)\/(\d+)-(\d+)$/;
+
+// ESTADO
 
 let stream = null;
 let worker = null;
@@ -344,12 +454,18 @@ let conferindo = false;
 let processando = false;
 
 let timerOCR = null;
+let timerRetorno = null;
 
 let ultimoNumero = "";
 let repeticoes = 0;
 
-// Atualiza a mensagem
+let ultimaCLM = "";
+let ultimoCadastro = 0;
+
+// MENSAGENS
+
 function mostrarMensagem(texto, tipo = "") {
+
   mensagem.textContent = texto;
   mensagem.className = "status";
 
@@ -358,7 +474,18 @@ function mostrarMensagem(texto, tipo = "") {
   }
 }
 
-// Extrai o número da CLM
+function atualizarAviso(texto, identificado = false) {
+
+  avisoCamera.textContent = texto;
+
+  avisoCamera.className =
+    identificado
+      ? "aviso-camera identificado"
+      : "aviso-camera";
+}
+
+// RECONHECIMENTO
+
 function extrairCLM(texto) {
 
   const limpo = String(texto)
@@ -381,8 +508,6 @@ function extrairCLM(texto) {
     }
   }
 
-  // Evita escolher arbitrariamente entre
-  // várias numerações no mesmo quadro.
   const unicos = [...new Set(encontrados)];
 
   return unicos.length === 1
@@ -390,10 +515,12 @@ function extrairCLM(texto) {
     : null;
 }
 
-// Atualiza fornecedor e nota
+// ATUALIZA CAMPOS
+
 function atualizarCampos(numero) {
 
   numeroInput.value = numero;
+  numeroDestaque.textContent = numero;
 
   const resultado = numero.match(PADRAO_CLM);
 
@@ -404,7 +531,8 @@ function atualizarCampos(numero) {
     resultado ? resultado[2] : "-";
 }
 
-// Prepara o OCR
+// PREPARA OCR
+
 async function prepararOCR() {
 
   if (worker) {
@@ -413,12 +541,12 @@ async function prepararOCR() {
 
   if (!window.Tesseract) {
     throw new Error(
-      "Não foi possível carregar o Tesseract.js."
+      "Biblioteca Tesseract.js não carregada."
     );
   }
 
   statusCamera.textContent =
-    "Preparando reconhecimento OCR...";
+    "Carregando reconhecimento OCR...";
 
   const novoWorker =
     await Tesseract.createWorker("eng", 1);
@@ -439,7 +567,8 @@ async function prepararOCR() {
   }
 }
 
-// Inicia a câmera
+// INICIAR LEITOR
+
 async function iniciarLeitor() {
 
   if (cameraAtiva) {
@@ -455,7 +584,7 @@ async function iniciarLeitor() {
       !navigator.mediaDevices.getUserMedia
     ) {
       throw new Error(
-        "Este navegador não disponibilizou acesso à câmera."
+        "Este navegador não disponibilizou a câmera."
       );
     }
 
@@ -483,13 +612,18 @@ async function iniciarLeitor() {
 
     btnParar.disabled = false;
 
-    statusCamera.textContent =
-      "Câmera ativa. Preparando OCR...";
+    atualizarAviso("PREPARANDO LEITOR...");
 
     await prepararOCR();
 
+    if (!cameraAtiva) {
+      return;
+    }
+
+    atualizarAviso("PROCURANDO CLM...");
+
     statusCamera.textContent =
-      "🟢 Câmera ativa. Procurando CLM...";
+      "🟢 Câmera ativa";
 
     iniciarOCR();
 
@@ -503,18 +637,20 @@ async function iniciarLeitor() {
       "Erro: " + erro.name + " - " + erro.message;
 
     mostrarMensagem(
-      "Não foi possível iniciar o leitor.",
+      "Não foi possível iniciar a câmera.",
       "erro"
     );
   }
 }
 
-// Para a câmera
+// PARAR LEITOR
+
 function pararLeitor() {
 
   cameraAtiva = false;
 
   clearTimeout(timerOCR);
+  clearTimeout(timerRetorno);
 
   if (stream) {
 
@@ -530,11 +666,14 @@ function pararLeitor() {
   btnIniciar.disabled = false;
   btnParar.disabled = true;
 
+  atualizarAviso("CÂMERA DESLIGADA");
+
   statusCamera.textContent =
     "Câmera desligada";
 }
 
-// Agenda uma leitura
+// AGENDAR OCR
+
 function iniciarOCR() {
 
   clearTimeout(timerOCR);
@@ -548,10 +687,14 @@ function iniciarOCR() {
     return;
   }
 
-  timerOCR = setTimeout(executarOCR, 700);
+  timerOCR = setTimeout(
+    executarOCR,
+    700
+  );
 }
 
-// Reconhece o texto da câmera
+// EXECUTAR OCR
+
 async function executarOCR() {
 
   if (
@@ -564,6 +707,7 @@ async function executarOCR() {
   }
 
   if (!video.videoWidth) {
+
     iniciarOCR();
     return;
   }
@@ -572,13 +716,14 @@ async function executarOCR() {
 
   try {
 
-    const contexto = canvas.getContext("2d");
+    const contexto =
+      canvas.getContext("2d");
 
-    // Analisa a faixa central da câmera.
-    // Nenhuma fotografia é salva.
+    const larguraOriginal =
+      video.videoWidth;
 
-    const larguraOriginal = video.videoWidth;
-    const alturaOriginal = video.videoHeight;
+    const alturaOriginal =
+      video.videoHeight;
 
     const alturaFaixa = Math.round(
       alturaOriginal * 0.35
@@ -594,7 +739,9 @@ async function executarOCR() {
     );
 
     const alturaSaida = Math.round(
-      alturaFaixa * larguraSaida / larguraOriginal
+      alturaFaixa *
+      larguraSaida /
+      larguraOriginal
     );
 
     canvas.width = larguraSaida;
@@ -615,6 +762,10 @@ async function executarOCR() {
     const resultado =
       await worker.recognize(canvas);
 
+    if (!cameraAtiva || conferindo) {
+      return;
+    }
+
     const numero =
       extrairCLM(resultado.data.text);
 
@@ -627,17 +778,19 @@ async function executarOCR() {
         repeticoes = 1;
       }
 
-      if (repeticoes >= 2 && cameraAtiva) {
+      if (repeticoes >= 2) {
 
-        conferindo = true;
+        if (
+          numero === ultimaCLM &&
+          Date.now() - ultimoCadastro < 8000
+        ) {
 
-        atualizarCampos(numero);
+          repeticoes = 0;
 
-        btnConfirmar.disabled = false;
+        } else {
 
-        mostrarMensagem(
-          "CLM identificada. Confira a numeração."
-        );
+          reconhecerCLM(numero);
+        }
       }
 
     } else {
@@ -651,7 +804,7 @@ async function executarOCR() {
     console.error(erro);
 
     mostrarMensagem(
-      "Falha na leitura OCR. Tentando novamente...",
+      "Falha na leitura. Tentando novamente...",
       "aviso"
     );
 
@@ -665,12 +818,57 @@ async function executarOCR() {
   }
 }
 
-// Permite correção manual
+// CLM IDENTIFICADA
+
+function reconhecerCLM(numero) {
+
+  conferindo = true;
+
+  clearTimeout(timerOCR);
+
+  atualizarCampos(numero);
+
+  resultadoCamera.classList.remove("oculto");
+
+  tituloResultado.textContent =
+    "✅ CLM IDENTIFICADA!";
+
+  atualizarAviso(
+    "✅ CLM IDENTIFICADA!",
+    true
+  );
+
+  btnConfirmar.disabled = false;
+  btnCorrigir.disabled = false;
+
+  numeroInput.readOnly = true;
+
+  mostrarMensagem(
+    "Número reconhecido. Confira antes de confirmar.",
+    "sucesso"
+  );
+
+  // Vibração opcional
+  if (navigator.vibrate) {
+    navigator.vibrate(180);
+  }
+}
+
+// CORRIGIR
+
 function corrigirCLM() {
 
   conferindo = true;
 
   clearTimeout(timerOCR);
+  clearTimeout(timerRetorno);
+
+  resultadoCamera.classList.remove("oculto");
+
+  tituloResultado.textContent =
+    "✏️ CORRIGIR NUMERAÇÃO";
+
+  atualizarAviso("CORRIGINDO CLM");
 
   numeroInput.readOnly = false;
 
@@ -678,19 +876,29 @@ function corrigirCLM() {
 
   numeroInput.focus();
 
+  numeroInput.scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
+
   mostrarMensagem(
-    "Corrija ou digite a numeração completa."
+    "Corrija o número e depois toque em Confirmar."
   );
 }
 
-// Atualiza os campos durante a digitação
-numeroInput.addEventListener("input", function() {
+// ATUALIZA CORREÇÃO
 
-  atualizarCampos(numeroInput.value.trim());
+numeroInput.addEventListener(
+  "input",
+  function() {
 
-});
+    atualizarCampos(numeroInput.value.trim());
 
-// Confirma a leitura
+  }
+);
+
+// CONFIRMAR
+
 function confirmarCLM() {
 
   const numero = numeroInput.value.trim();
@@ -701,7 +909,7 @@ function confirmarCLM() {
   ) {
 
     mostrarMensagem(
-      "Formato inválido. Use números/números-números.",
+      "Formato inválido. Utilize números/números-números.",
       "erro"
     );
 
@@ -711,34 +919,78 @@ function confirmarCLM() {
   numeroInput.readOnly = true;
 
   btnConfirmar.disabled = true;
+  btnCorrigir.disabled = true;
+
+  ultimaCLM = numero;
+  ultimoCadastro = Date.now();
+
+  tituloResultado.textContent =
+    "✅ LEITURA CONFIRMADA!";
+
+  atualizarAviso(
+    "✅ LEITURA CONFIRMADA!",
+    true
+  );
 
   mostrarMensagem(
-    "CLM conferida! Cadastro no Google Sheets será conectado na próxima etapa.",
+    "Leitura confirmada! O cadastro no Google Sheets ainda não está conectado.",
     "sucesso"
   );
 
-  setTimeout(function() {
+  if (navigator.vibrate) {
+    navigator.vibrate([100, 80, 100]);
+  }
 
-    numeroInput.value = "";
+  clearTimeout(timerRetorno);
 
-    fornecedorEl.textContent = "-";
-    notaEl.textContent = "-";
+  timerRetorno = setTimeout(
+    limparConferencia,
+    2200
+  );
+}
 
-    ultimoNumero = "";
-    repeticoes = 0;
+// LIMPAR E RETOMAR
 
-    conferindo = false;
+function limparConferencia() {
 
-    mostrarMensagem(
-      "Aguardando próxima CLM..."
-    );
+  clearTimeout(timerRetorno);
+
+  numeroInput.value = "";
+  numeroInput.readOnly = true;
+
+  fornecedorEl.textContent = "-";
+  notaEl.textContent = "-";
+
+  numeroDestaque.textContent = "";
+
+  resultadoCamera.classList.add("oculto");
+
+  btnConfirmar.disabled = true;
+  btnCorrigir.disabled = false;
+
+  ultimoNumero = "";
+  repeticoes = 0;
+
+  conferindo = false;
+
+  mostrarMensagem(
+    "Aguardando próxima CLM..."
+  );
+
+  if (cameraAtiva) {
+
+    atualizarAviso("PROCURANDO CLM...");
 
     iniciarOCR();
 
-  }, 2500);
+  } else {
+
+    atualizarAviso("CÂMERA DESLIGADA");
+  }
 }
 
-// Eventos
+// EVENTOS
+
 btnIniciar.addEventListener(
   "click",
   iniciarLeitor
@@ -749,14 +1001,14 @@ btnParar.addEventListener(
   pararLeitor
 );
 
-btnCorrigir.addEventListener(
-  "click",
-  corrigirCLM
-);
-
 btnConfirmar.addEventListener(
   "click",
   confirmarCLM
+);
+
+btnCorrigir.addEventListener(
+  "click",
+  corrigirCLM
 );
 
 window.addEventListener(
